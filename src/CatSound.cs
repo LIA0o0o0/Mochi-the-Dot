@@ -16,6 +16,21 @@ namespace KittyCursor
         private string lastName;
         private bool disposed;
 
+        // Only the call and sleep sounds depend on the animal. Resolve the
+        // voice before queuing so switching pets also changes the cooldown key.
+        private static string Voice(string name, int pet)
+        {
+            if (pet < 1 || pet > 3) return name;
+            if (name == "purr") return "breath";
+            if (name != "meow") return name;
+            return pet == 1 ? "woof" : pet == 2 ? "snuffle" : "chirp";
+        }
+
+        public void Play(string name, int volume, int pet)
+        {
+            Play(Voice(name, pet), volume);
+        }
+
         public void Play(string name, int volume)
         {
             if (volume <= 0) { Stop(); return; }
@@ -25,8 +40,9 @@ namespace KittyCursor
                 if (disposed || Duration(name) == 0) return;
                 int now = Environment.TickCount;
                 // A burst of wheel ticks or key repeats should produce a single gesture.
+                bool sleeping = lastName == "purr" || lastName == "breath";
                 if (unchecked((uint)(now - lastTick)) < cooldown &&
-                    (name == lastName || (lastName != "purr" && (name == "tap" || name == "roll")))) return;
+                    (name == lastName || (!sleeping && (name == "tap" || name == "roll")))) return;
                 lastName = name;
                 lastTick = now;
                 cooldown = name == "tap" ? 110 : Duration(name);
@@ -80,6 +96,10 @@ namespace KittyCursor
             switch (name)
             {
                 case "meow": return 615;
+                case "woof": return 320;
+                case "snuffle": return 360;
+                case "chirp": return 295;
+                case "breath": return 920;
                 case "tap": return 65;
                 case "roll": return 245;
                 case "dizzy": return 375;
@@ -126,6 +146,16 @@ namespace KittyCursor
             return .36 * envelope * (.58 + .42 * open) * (voice + .047 * breath);
         }
 
+        private static double Puff(double t, double attack, double duration)
+        {
+            return Smooth(t / attack) * (1 - Smooth((t - attack) / (duration - attack)));
+        }
+
+        internal static byte[] CreateWav(string name, int volume, int pet)
+        {
+            return CreateWav(Voice(name, pet), volume);
+        }
+
         internal static byte[] CreateWav(string name, int volume)
         {
             int count = Rate * Duration(name) / 1000;
@@ -160,6 +190,30 @@ namespace KittyCursor
                     {
                         case "meow":
                             sample = Meow(t, air, ref phase);
+                            break;
+                        case "woof":
+                            // Shiba: a rounded voiced onset and a breathy, falling tail.
+                            phase += Tau / Rate * (225 + 155 * Smooth(t / .05)
+                                - 205 * Smooth((t - .047) / .21) + 35 * low);
+                            sample = Puff(t, .034, .32) * (.18 * Math.Sin(phase)
+                                + .105 * Math.Sin(2 * phase) + .06 * Math.Sin(3 * phase)
+                                + .04 * Math.Sin(.5 * phase) + .26 * low + .04 * air);
+                            break;
+                        case "snuffle":
+                            // A rabbit's two short nasal breaths are mostly filtered air.
+                            sample = (Puff(t, .052, .14) + .82 * Puff(t - .16, .07, .20))
+                                * (.39 * low + .061 * air);
+                            break;
+                        case "chirp":
+                            // Red panda: one short, lightly fluttering squeak.
+                            phase += Tau / Rate * (840 + 460 * Smooth(t / .083)
+                                - 565 * Smooth((t - .12) / .16) + 27 * Math.Sin(135 * t) + 20 * low);
+                            sample = Puff(t, .065, .295) * (.86 + .14 * Math.Sin(115 * t))
+                                * (.119 * Math.Sin(phase) + .024 * Math.Sin(2 * phase) + .09 * low);
+                            break;
+                        case "breath":
+                            sample = (.77 * Puff(t, .18, .39) + Puff(t - .40, .16, .52))
+                                * (.28 * low + .012 * air);
                             break;
                         case "tap":
                             sample = .33 * Math.Exp(-74 * t) *

@@ -27,9 +27,12 @@ namespace KittyCursor
                 InstinctTests.Run();
                 PreferenceTests.Run();
                 TestEdges();
-                TestHeadingRender();
-                TestTuck();
-                TestDraggingArt();
+                for(int pet=0;pet<Options.Pets.Length;pet++)
+                {
+                    TestHeadingRender(pet);
+                    TestTuck(pet);
+                    TestDraggingArt(pet);
+                }
                 TestHighGrip();
                 if(args.Length==1 && args[0]=="--render") return 0;
                 Application.EnableVisualStyles();
@@ -108,13 +111,14 @@ namespace KittyCursor
                 finally { System.IO.File.Delete(path); }
             }
         }
-        static void TestHeadingRender()
+        static void TestHeadingRender(int pet)
         {
             using (var bitmap=new Bitmap(340,340))
             using (var g=Graphics.FromImage(bitmap))
             {
-                var o=new Options();
-                Expect(o.Pointer==1 && o.Simple,"default laser and 3D cat");
+                var o=new Options {Pet=pet,Simple=pet==0};
+                Expect(o.Pointer==1 && o.Use3D,"laser and 3D pet");
+                Console.WriteLine("Checking pet "+pet);
                 for(int i=0;i<72;i++)
                 {
                     double h=i*Math.PI/36;
@@ -127,7 +131,7 @@ namespace KittyCursor
                     // A direct rear view is for a moving frame. On arrival Chase selects a clear side.
                     if (pose.GroundY<=2 || Math.Abs(pose.GroundX)>=39)
                         Expect(bitmap.GetPixel(170,170).A<10,"floor dot clearance at "+i*5);
-                    if (i==0 || i==36 || i==18)
+                    if (pet==0 && (i==0 || i==36 || i==18))
                     {
                         int eyePixels=0;
                         for(int y=by-105;y<by-12;y++) for(int x=bx-42;x<=bx+42;x++)
@@ -149,13 +153,13 @@ namespace KittyCursor
             }
             Console.WriteLine("PASS idle laser clearance and 144 left/right paw strikes from 72 angles.");
         }
-        static void TestTuck()
+        static void TestTuck(int pet)
         {
             var p=new Pose { GroundX=-53, GroundY=0, Yaw=Math.PI*.5, Sit=1 };
             using(var b=new Bitmap(288,288))
             using(var g=Graphics.FromImage(b))
             {
-                var o=new Options();
+                var o=new Options {Pet=pet,Simple=pet==0};
                 p.LiftRight=.64;
                 CatArt.AtPoint(g,144,182,100,o,p);
                 Expect(b.GetPixel(144,182).A<10,"feint cannot touch light");
@@ -179,12 +183,12 @@ namespace KittyCursor
             }
             Console.WriteLine("PASS raised paw clearance and compact silhouette at 16 roll angles in each of 4 directions.");
         }
-        static void TestDraggingArt()
+        static void TestDraggingArt(int pet)
         {
             using(var b=new Bitmap(300,300))
             using(var g=Graphics.FromImage(b))
             {
-                var o=new Options();
+                var o=new Options {Pet=pet,Simple=pet==0};
                 for(int i=0;i<24;i++)
                 foreach(int effort in new int[]{-1,0,1})
                 foreach(bool left in new bool[]{false,true})
@@ -310,6 +314,20 @@ namespace KittyCursor
                 Expect(o.Sounds && edits==2,"toggle sound in mock form");
                 SaveForm(form,"settings-sound");
                 Press(form,"外觀");
+                SaveForm(form,"settings-appearance");
+                Press(form,"角色");
+                Press(form,"貓咪造型 經典");
+                Expect(!o.Use3D && !o.Simple,"classic cat");
+                for(int i=1;i<Options.Pets.Length;i++)
+                {
+                    Press(form,Options.Pets[i]);
+                    Expect(o.Pet==i && o.Use3D && !o.Simple && o.Coat==4,"pet with saved classic cat");
+                    Expect(!Named(form,"三花").Visible,"hide coat options for non-cat");
+                    SaveForm(form,"settings-pet"+i);
+                }
+                Press(form,"糯米貓");
+                Expect(o.Pet==0 && !o.Use3D && o.Coat==4 && o.SleepSeconds==51,"restore calico and settings");
+                Press(form,"貓咪造型 立體");
                 Press(form,"黑芝麻");
                 Press(form,"滑鼠互動");
                 SaveForm(form,"settings-mouse");

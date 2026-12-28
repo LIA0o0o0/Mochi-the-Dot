@@ -16,13 +16,15 @@ namespace KittyCursor
         const string Face = "Microsoft JhengHei UI";
         readonly Options config;
         readonly Action changed;
-        readonly Panel preview, appearance, behavior, rest, other;
+        readonly Panel preview, characters, appearance, behavior, rest, other;
+        readonly Button[] pets = new Button[Options.Pets.Length];
+        Panel catStyles;
         readonly Panel[] pages;
         Motion idleDemo;
         double demoTime;
         void ResetDemo()
         {
-            idleDemo=tab==2 ? new Motion() : null;
+            idleDemo=pages[tab]==rest ? new Motion() : null;
             demoTime=clock.Elapsed.TotalSeconds;
         }
         readonly Timer animation = new Timer { Interval = 40 };
@@ -52,7 +54,7 @@ namespace KittyCursor
             preview = Pane(this, 0, 0, Sidebar, Height96);
             preview.BackColor = Peach;
             preview.Paint += PaintPreview;
-            string[] tabs = { "外觀", "滑鼠互動", "待機動作", "其他設定" };
+            string[] tabs = { "角色", "外觀", "滑鼠互動", "待機動作", "其他設定" };
             pages = new Panel[tabs.Length];
             for (int i=0; i<tabs.Length; i++) TabButton(i, tabs[i]);
             for (int i=0; i<pages.Length; i++)
@@ -60,7 +62,8 @@ namespace KittyCursor
                 pages[i]=Pane(this, X0, 69, Span, 320);
                 pages[i].Visible=i==0;
             }
-            appearance=pages[0]; behavior=pages[1]; rest=pages[2]; other=pages[3];
+            characters=pages[0]; appearance=pages[1]; behavior=pages[2]; rest=pages[3]; other=pages[4];
+            MakeCharacters();
             MakeAppearance();
             MakeBehavior();
             MakeIdle();
@@ -93,35 +96,113 @@ namespace KittyCursor
             base.Dispose(disposing);
         }
 
-        void MakeAppearance()
+        void MakeCharacters()
         {
+            for (int n = 0; n < pets.Length; n++)
+            {
+                int i = n;
+                pets[i] = Command(characters, i * 102, 3, 102, 110, Options.Pets[i],
+                    (g, hover) => PaintPet(g, i, hover), () =>
+                    {
+                        if (config.Pet == i) return;
+                        config.Pet = i;
+                        ShowCharacter();
+                        Apply();
+                    });
+            }
+            characters.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                Graphics g = Setup(e.Graphics, zoom);
+                using (var pen = new Pen(Line)) g.DrawLine(pen, 0, 130, Span, 130);
+                if (config.Pet != 0) PaintProfile(g);
+            };
+            catStyles = Pane(characters, 0, 140, Span, 180);
+            catStyles.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                GraphicsState state = e.Graphics.Save();
+                Label(Setup(e.Graphics, zoom), "毛色", 4, 0, Span - 4, 25, Ink, 14, true, true);
+                e.Graphics.Restore(state);
+            };
             for (int n = 0; n < Options.Coats.Length; n++)
             {
                 int i = n;
-                Command(appearance, i * 68, 0, 68, 78, Options.Coats[i],
+                Command(catStyles, i * 68, 30, 68, 78, Options.Coats[i],
                     (g, hover) => PaintCoat(g, i, hover, i == config.Coat),
                     () => { config.Coat = i; Apply(); });
             }
-            Range(appearance, 86, "貓咪大小", 28, 110, " px", () => config.Size, n => config.Size = n);
-            Choices(131, "貓咪造型", new[] { "立體", "經典" },
-                () => config.Simple ? 0 : 1, n => config.Simple = n == 0);
-            Choices(178, "滑鼠游標", new[] { "原游標", "紅點", "貓掌" },
+            Choices(126, "貓咪造型", new[] { "立體", "經典" },
+                () => config.Simple ? 0 : 1, n => config.Simple = n == 0, catStyles);
+            ShowCharacter();
+        }
+
+        void ShowCharacter()
+        {
+            catStyles.Visible = config.Pet == 0;
+            for (int i = 0; i < pets.Length; i++)
+                pets[i].AccessibleDescription = i == config.Pet ? "已選取" : "切換角色";
+        }
+
+        void PaintPet(Graphics g, int i, bool hover)
+        {
+            bool active = config.Pet == i;
+            Box(g, active ? Leaf : hover ? Line : Mist, 3, 2, 96, 106, 14);
+            if (active)
+            {
+                Box(g, Pale, 5, 4, 92, 102, 12);
+                Dot(g, Leaf, 85, 16, 8);
+                using (var pen = new Pen(Color.White, 1.7f))
+                    g.DrawLines(pen, new[] { new Point(81, 16), new Point(84, 19), new Point(89, 13) });
+            }
+            using (Bitmap face = SimpleKitten.Portrait(Px(62), i, i == 0 ? config.Coat : 0))
+                g.DrawImage(face, 20, 11, 62, 62);
+            Label(g, Options.Pets[i], 0, 73, 102, 28, active ? Leaf : Ink, 14, active);
+        }
+
+        void PaintProfile(Graphics g)
+        {
+            string description = config.Pet == 1 ? "柴犬小跑時會搖著捲尾，還會吐出小舌頭。" :
+                config.Pet == 2 ? "白兔用後腳蹬地，長耳朵跟著每一跳輕輕回彈。" :
+                "小熊貓走路時左右搖擺，坐下就把環紋尾巴繞到身旁。";
+            Label(g, description, 4, 142, Span - 8, 30, Ink, 14, true, true);
+            // Separate poses keep this gallery independent from the desktop animation.
+            for (int i = 0; i < 3; i++)
+            {
+                double angle = i == 0 ? Math.PI : i == 1 ? 1.58 : -2.15;
+                var pose = new Pose { Yaw=angle, Heading=angle, GroundX=-53*Math.Sin(angle),
+                    GroundY=53*Chase.FloorScale*Math.Cos(angle), Sit=i==0?1:0,
+                    Run=i==1?1:0, Gait=.66, Sleep=i==2?1:0, Time=.4 };
+                float x = 68 + 136*i;
+                GraphicsState state = g.Save();
+                g.ResetTransform();
+                SimpleKitten.Draw(g, x*zoom, 229*zoom, 88*zoom, config, pose, false);
+                g.Restore(state);
+                Label(g, i == 0 ? "坐好" : i == 1 ? "追趕" : "打盹", x - 60, 281, 120, 28, Muted, 13);
+            }
+        }
+
+        void MakeAppearance()
+        {
+            Range(appearance, 26, "貓咪大小", 28, 110, " px", () => config.Size, n => config.Size = n).Text = "角色大小";
+            Switch(appearance, 0, 78, "角色描邊", () => config.Outline, v => config.Outline = v);
+            Switch(appearance, 1, 78, "截圖時隱藏角色", () => config.HideFromCapture, v => config.HideFromCapture = v);
+            Choices(180, "滑鼠游標", new[] { "原游標", "紅點", "貓掌" },
                 () => config.Pointer, n => config.Pointer = n);
-            placement = Pane(appearance, 0, 225, Span, 40);
+            placement = Pane(appearance, 0, 232, Span, 40);
             Choices(0, "跟隨位置", new[] { "左下方", "右下方" },
                 () => config.LeftSide ? 0 : 1, n => config.LeftSide = n == 0, placement);
             placement.Visible = config.Pointer == 0;
             appearance.Paint += delegate(object sender, PaintEventArgs e)
             {
                 Graphics g = Setup(e.Graphics, zoom);
+                Label(g, "角色顯示", 4, 0, Span - 5, 26, Leaf, 13, true, true);
+                using (var pen = new Pen(Line)) g.DrawLine(pen, 0, 135, Span, 135);
+                Label(g, "游標與位置", 4, 144, Span - 5, 26, Leaf, 13, true, true);
                 if (config.Pointer != 0)
-                    Label(g, (config.Pointer == 1 ? "紅點" : "貓掌") + "是點擊位置。移動時貓咪會追，停下就坐好" +
-                        (config.Swat ? "，按鍵時拍爪。" : "。"),
-                        4, 225, Span - 4, 40, Muted, 13, false, true);
-                g.DrawLine(Pens.WhiteSmoke, 0, 270, Span, 270);
+                    Label(g, Options.Pets[config.Pet] + "會追著" + (config.Pointer == 1 ? "紅點" : "貓掌") +
+                        "跑，正中央就是點擊位置。", 4, 232, Span - 4, 40, Muted, 13, false, true);
+                Label(g, config.Pointer == 0 ? "保留系統游標，角色會跟在選定的一側。" :
+                    "暫停或結束程式時，會自動還原系統游標。", 4, 276, Span - 4, 31, Muted, 13, false, true);
             };
-            Switch(appearance, 0, 274, "貓咪描邊", () => config.Outline, v => config.Outline = v);
-            Switch(appearance, 1, 274, "截圖時隱藏貓咪", () => config.HideFromCapture, v => config.HideFromCapture = v);
         }
 
         void MakeBehavior()
@@ -177,7 +258,7 @@ namespace KittyCursor
         void MakeOther()
         {
             Switch(other, 0, 30, "忙碌動畫", () => config.Loading, v => config.Loading = v);
-            Switch(other, 1, 30, "音量鍵喵叫", () => config.Meowing, v => config.Meowing = v);
+            Switch(other, 1, 30, "音量鍵叫聲", () => config.Meowing, v => config.Meowing = v);
             Switch(other, 0, 177, "播放音效", () => config.Sounds, v => config.Sounds = v);
             volume = Range(other, 229, "音效音量", 0, 100, "%",
                 () => config.Volume, n => config.Volume = n);
@@ -185,7 +266,7 @@ namespace KittyCursor
             {
                 Graphics g=Setup(e.Graphics,zoom);
                 Label(g,"系統互動",4,0,Span-5,26,Leaf,13,true,true);
-                Label(g,"Windows 忙碌時顯示提示，按音量鍵時貓咪會張嘴。",4,80,Span-6,27,Muted,13,false,true);
+                Label(g,"Windows 忙碌時顯示提示，按音量鍵時角色會張嘴。",4,80,Span-6,27,Muted,13,false,true);
                 using (var pen=new Pen(Line)) g.DrawLine(pen,0,129,Span,129);
                 Label(g,"聲音",4,143,Span-5,26,Leaf,13,true,true);
                 Label(g,"只調整糯米貓的音效，不影響 Windows 音量。",4,280,Span-6,27,Muted,13,false,true);
@@ -204,7 +285,7 @@ namespace KittyCursor
             changed();
             placement.Visible = config.Pointer == 0;
             UpdateRanges();
-            if(tab==2) ResetDemo();
+            if(pages[tab]==rest) ResetDemo();
             pages[tab].Invalidate(true);
             preview.Invalidate();
         }
@@ -255,8 +336,9 @@ namespace KittyCursor
 
         void TabButton(int index, string title)
         {
-            int w=Span/4;
-            Command(this, X0+index*w, 9, w, 47, title, (g, hover) =>
+            int start = index < 2 ? index * 63 : 126 + (index - 2) * 94;
+            int w = index < 2 ? 63 : 94;
+            Command(this, X0+start, 9, w, 47, title, (g, hover) =>
             {
                 bool active=tab==index;
                 Label(g,title,0,0,w,42,active || hover ? Leaf : Muted,15,active);
@@ -352,7 +434,7 @@ namespace KittyCursor
                 int v = read();
                 float t = From + (To - From) * (v - min) / (float)(max - min);
                 Color fill = Enabled ? Leaf : Hex(0xB5BEBB);
-                Label(g, AccessibleName, 4, 0, 89, 44, Enabled ? Ink : Muted, 14, true, true);
+                Label(g, Text.Length == 0 ? AccessibleName : Text, 4, 0, 89, 44, Enabled ? Ink : Muted, 14, true, true);
                 Box(g, Line, From, 20, To - From, 4, 2);
                 if (t > From) Box(g, fill, From, 20, t - From, 4, 0);
                 Dot(g, fill, t, 22, 8);
@@ -450,7 +532,7 @@ namespace KittyCursor
             KeyCap(g, 152, 33, "M");
             Label(g, "+", 77, 363, 19, 32, cocoa, 14, true);
             Label(g, "+", 133, 363, 19, 32, cocoa, 14, true);
-            Label(g, "按兩下通知區的貓咪可開啟設定", 0, 414, Sidebar, 30, cocoa, 12);
+            Label(g, "按兩下通知區圖示可開啟設定", 0, 414, Sidebar, 30, cocoa, 12);
         }
 
         static void KeyCap(Graphics g, int x, int w, string title)

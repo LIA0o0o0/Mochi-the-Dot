@@ -91,8 +91,8 @@ namespace KittyCursor
         }
         internal void Paint(Point center,int bodySize,Options o,Pose p)
         {
-            bool chasing=o.Simple && o.Pointer!=0;
-            int side=2*(int)Math.Ceiling(bodySize*(o.Simple?1.06:o.Pointer==0?.88:1.44))+4;
+            bool chasing=o.Use3D && o.Pointer!=0;
+            int side=2*(int)Math.Ceiling(bodySize*(o.Use3D?1.06:o.Pointer==0?.88:1.44))+4;
             Point offset=Point.Empty;
             if (chasing)
             {
@@ -177,12 +177,12 @@ namespace KittyCursor
         }
         // Keep the eyes and paws visible near the edge of the desktop. Only
         // move the body. The beam and the paw's landing point stay fixed.
-        internal void Fit(Point mouse,int size,Pose pose)
+        internal void Fit(Point mouse,int size,Pose pose,int topMargin=105)
         {
             double unit=100.0/size;
             double minX=(bounds.Left-mouse.X)*unit+40;
             double maxX=(bounds.Right-mouse.X)*unit-40;
-            double minY=(bounds.Top-mouse.Y)*unit+105;
+            double minY=(bounds.Top-mouse.Y)*unit+topMargin;
             double maxY=(bounds.Bottom-mouse.Y)*unit-12;
             double footX=Math.Max(minX,Math.Min(maxX,pose.GroundX));
             double footY=Math.Max(minY,Math.Min(maxY,pose.GroundY));

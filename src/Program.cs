@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("糯米貓")]
 [assembly:System.Reflection.AssemblyProduct("Mochi Cursor")]
-[assembly:System.Reflection.AssemblyVersion("1.7.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.8.0.0")]
 
 namespace KittyCursor
 {
@@ -68,6 +68,7 @@ namespace KittyCursor
         readonly ToolStripMenuItem toggle=new ToolStripMenuItem();
         SettingsForm settings;
         static readonly int CursorInfoBytes=Marshal.SizeOf(typeof(Native.CursorInfo));
+        int activePet=-1;
         double hiddenSince=-1;
         Motion motion=new Motion();
         Chase chase=new Chase();
@@ -84,7 +85,7 @@ namespace KittyCursor
         }
         internal void Start(bool useDot=false)
         {
-            if (useDot) { options.Pointer=1; options.Simple=true; options.Coat=0; }
+            if (useDot) { options.Pointer=1; options.Simple=true; options.Coat=0; options.Pet=0; }
             tray.Icon=icon;
             tray.ContextMenuStrip=menu;
             tray.DoubleClick+=delegate { Open(); };
@@ -140,8 +141,16 @@ namespace KittyCursor
         void Apply()
         {
             options.Normalize();
+            if (activePet!=options.Pet)
+            {
+                activePet=options.Pet;
+                sounds.Stop();
+                // Clear the previous animal's idle pose, keep the current
+                // position and direction relative to the hardware pointer.
+                motion=new Motion();
+            }
             toggle.Text=paused?"繼續陪伴":"暫停";
-            tray.Text=paused?"糯米貓（已暫停）":"糯米貓 · 按兩下開啟設定";
+            tray.Text=Options.Pets[activePet]+(paused?"（已暫停）":" · 按兩下開啟設定");
             if (paused) { tick.Stop(); overlay.Hide(); }
             if (!pointer.Apply(paused?0:options.Pointer))
             {
@@ -149,7 +158,7 @@ namespace KittyCursor
                 Notice("無法切換游標。若箭頭未恢復，可到 Windows 滑鼠內容重新套用指標配置。");
             }
             if (paused || !options.Sounds || options.Volume==0) sounds.Stop();
-            else if (muted) sounds.Play("meow",options.Volume);
+            else if (muted) sounds.Play("meow",options.Volume,activePet);
             muted=!options.Sounds || options.Volume==0;
             if (!paused)
             {
@@ -216,12 +225,12 @@ namespace KittyCursor
                 Native.GetAsyncKeyState(0xae)!=0 | Native.GetAsyncKeyState(0xaf)!=0);
             bool busy=info && cursor.Cursor!=IntPtr.Zero && (cursor.Cursor==wait || cursor.Cursor==starting);
             motion.Step(dt,dx/scale,dy/scale,left,right,middle,wheel,vol,busy,options,horizontalWheel,placement.Edge(pt,scale));
-            if (motion.Sound!=null && !muted) sounds.Play(motion.Sound,options.Volume);
+            if (motion.Sound!=null && !muted) sounds.Play(motion.Sound,options.Volume,activePet);
             if (dx!=0 || dy!=0 || left || right || middle || wheel!=0 || horizontalWheel!=0 || vol) activeUntil=now+1.8;
             Pose pose=motion.Pose;
             int size=(int)Math.Round(options.Size*scale);
             chase.Step(dt,dx,dy,size,pose);
-            if (options.Simple && options.Pointer!=0) placement.Fit(pt,size,pose);
+            if (options.Use3D && options.Pointer!=0) placement.Fit(pt,size,pose,activePet==2?118:105);
             if (overlay.Showing && now>activeUntil && pose.GroomWeight==0 && pose.Blink==0 && pose.Busy==0 && pose.LiftLeft==0 && pose.LiftRight==0 &&
                 now-lastPaint < (pose.Sleep>.98?.085:.045)) return;
             lastPaint=now;

@@ -7,6 +7,11 @@ namespace KittyCursor
 {
     internal sealed class Options
     {
+        // Keep the numeric IDs stable across upgrades. Coat and Simple always
+        // describe the cat, even while another companion is selected.
+        public static readonly string[] Pets = { "糯米貓", "柴犬", "白兔", "小熊貓" };
+        public int Pet = 0;
+        public bool Use3D { get { return Pet != 0 || Simple; } }
         public static readonly string[] Coats = { "黑芝麻", "橘子", "牛奶", "灰灰", "三花", "暹羅" };
         public int Coat = 0, Size = 50, Pointer = 1, Volume = 28, SleepSeconds = 8;
         public int PounceSensitivity = 50, IdleSeconds = 3;
@@ -27,6 +32,7 @@ namespace KittyCursor
         }
         public void Normalize()
         {
+            if (Pet < 0 || Pet >= Pets.Length) Pet = 0;
             Coat = Math.Max(0, Math.Min(Coats.Length - 1, Coat));
             Size = Math.Max(28, Math.Min(110, Size));
             Pointer = Math.Max(0, Math.Min(2, Pointer));

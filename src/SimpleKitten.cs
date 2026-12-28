@@ -21,7 +21,7 @@ namespace KittyCursor
         [ThreadStatic] static Raster canvas;
         readonly Raster r;
         readonly Pose p;
-        readonly int coat;
+        readonly int coat, pet;
         readonly Color fur,mark;
         readonly V forward, right;
         readonly double heading, run, sit, nap, phase, contact, lift, curl;
@@ -46,7 +46,9 @@ namespace KittyCursor
         SimpleKitten(Options o,Pose pose)
         {
             if (canvas==null) canvas=new Raster();
-            r=canvas; p=pose; coat=o.Coat; fur=Fur[coat]; mark=Mark[coat];
+            r=canvas; p=pose; pet=o.Pet; coat=pet==0 ? o.Coat : -1;
+            fur=pet==0?Fur[coat]:PetFur[pet];
+            mark=pet==0?Mark[coat]:PetMark[pet];
             curl=p.Curl;
             heading=p.Yaw;
             if(p.GroomWeight>0)
@@ -98,6 +100,7 @@ namespace KittyCursor
                     +forward*(11-5*sit+12*contact-2*lift)+right*(weight-twist);
             skull=shoulder+Y*(20+4*sit-bounce+breath*.7+2*p.Meow+2*lift)
                     +forward*(11-4*sit+run-9*contact)-right*(twist*.25+3*(p.LeftPaw-p.RightPaw));
+            if(pet!=0) PetRig();
             if(effort>0)
             {
                 // Hips high and chest low to drive forward. Pulling shifts
@@ -168,6 +171,7 @@ namespace KittyCursor
         }
         void Tail()
         {
+            if(pet!=0) { PetTail(); return; }
             V start=hips-forward*10;
             double wave=Math.Sin(p.Time*3.5+.38*Math.Sin(phase)),rest=Math.Max(p.Sit,nap);
             double side=Math.Sin(heading);
@@ -197,6 +201,7 @@ namespace KittyCursor
         void Hind(int sign)
         {
             double swing=Math.Cos(phase)*sign, raise=Math.Max(0,Math.Sin(phase)*sign);
+            if(pet==Bunny && effort<.1) BunnyStride(false,sign,ref swing,ref raise);
             V hip=hips+right*(sign*9);
             V leg=hip-Y*(10-5*sit)+forward*(7-5*swing*run);
             V foot=right*(sign*(11+4*sit))
@@ -211,16 +216,17 @@ namespace KittyCursor
             leg=Lerp(leg,right*(sign*17)+Y*22+forward*2,curl);
             heel=Lerp(heel,right*(sign*12)+Y*20+forward*6,curl);
             foot=Lerp(foot,right*(sign*12)+Y*15+forward*18,curl);
-            Bone(hip,leg,8+2*sit,fur);
-            Bone(leg,heel,5.3,fur);
-            Bone(heel,foot,4.7,fur);
-            Oval(foot+forward*(2*(1-curl)),5.5,4.6,7,coat==5?mark:fur);
+            Bone(hip,leg,(pet==Bunny?10:8)+2*sit,Limb);
+            Bone(leg,heel,5.3,Limb);
+            Bone(heel,foot,4.7,Limb);
+            Oval(foot+forward*(2*(1-curl)),5.5,4.6,pet==Bunny?9.6:7,Toe);
         }
         void Fore(int sign)
         {
             double tap=sign==1?p.LeftPaw:p.RightPaw;
             double raised=sign==1?p.LiftLeft:p.LiftRight;
             double swing=Math.Cos(phase)*sign, step=Math.Max(0,-Math.Sin(phase)*sign);
+            if(pet==Bunny && effort<.1) BunnyStride(true,sign,ref swing,ref step);
             V top=shoulder+right*(sign*9.5)-Y*3;
             V paw=right*(sign*(9+2*run))+forward*(16+18*swing*run)+Y*(4.8+12*step*run);
             paw=Lerp(paw,right*(sign*10)+Y*4+forward*18,nap);
@@ -250,10 +256,10 @@ namespace KittyCursor
             top=Lerp(top,right*(sign*13)+Y*33+forward*9,curl);
             elbow=Lerp(elbow,right*(sign*16)+Y*23+forward*17,curl);
             paw=Lerp(paw,right*(sign*8)+Y*23+forward*26,curl);
-            Bone(top,elbow,5.9,fur);
-            Bone(elbow,paw,5.4,fur);
+            Bone(top,elbow,5.9,Limb);
+            Bone(elbow,paw,5.4,Limb);
             V toe=paw+forward*(1.7*(1-tap)*(1-curl));
-            Oval(toe,6.1,5.2+raised,6.5,coat==5?mark:fur);
+            Oval(toe,6.1,5.2+raised,6.5,Toe);
             if(curl>.68)
             {
                 V pad=toe+forward*5.8;
@@ -277,6 +283,7 @@ namespace KittyCursor
                 for(int i=-1;i<=1;i++)
                     Oval(Lerp(hips,shoulder,.46)+Y*9+forward*i*6,14,6.8,1.6,mark);
             if (coat==4) Oval(hips+right*9+Y*7,8,9,11,Hex(0xe79942));
+            if(pet!=0) PetChest();
             Hind(-1); Hind(1); Fore(-1); Fore(1);
         }
 
@@ -313,6 +320,7 @@ namespace KittyCursor
             double scale=1-.26*curl;
             u=u*scale; v=v*scale; w=w*scale;
             V head=portrait?Y*50:skull;
+            if(pet!=0) { PetHead(head,u,v,w,portrait); return; }
             Color face=coat==0?Hex(0x202027):fur;
             Egg(head,u*29,v*24.8,w*25,face);
             if (coat==5) Egg(head+w*9-v*2,u*22,v*18,w*17,mark);
@@ -445,17 +453,19 @@ namespace KittyCursor
             cat.r.Begin(size);
             cat.Body();
             cat.Head(false);
-            cat.r.Finish(g,x,y,o.Outline,(o.Coat==0 || o.Coat==3)?Light:Ink);
+            cat.r.Finish(g,x,y,o.Outline,cat.OutlineColor);
             cat.Effects(g,x,y,size);
         }
-        internal static Bitmap Portrait(int size)
+        internal static Bitmap Portrait(int size) { return Portrait(size,0,0); }
+        internal static Bitmap Portrait(int size,int pet,int coat)
         {
             Bitmap bm=new Bitmap(size,size,PixelFormat.Format32bppArgb);
-            var cat=new SimpleKitten(new Options(),new Pose { Yaw=Pi });
+            var cat=new SimpleKitten(new Options { Pet=pet, Coat=coat },new Pose { Yaw=Pi });
             using(var g=Graphics.FromImage(bm))
             {
-                cat.r.Begin(size*1.49f);cat.Head(true);
-                cat.r.Finish(g,size*.5f,size*.562f,true,Light);
+                float scale=pet==Bunny?1.10f:pet==Panda?1.37f:pet==Shiba?1.44f:1.49f;
+                cat.r.Begin(size*scale);cat.Head(true);
+                cat.r.Finish(g,size*.5f,size*(pet==Bunny?.667f:pet==Panda?.51f:.562f),true,cat.OutlineColor);
             }
             return bm;
         }

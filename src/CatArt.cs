@@ -89,7 +89,7 @@ namespace KittyCursor
             }
             float size=Math.Min(bounds.Width,bounds.Height)*.82f;
             float cx=bounds.Left+bounds.Width*.5f,cy=bounds.Top+bounds.Height*.5f;
-            if (options.Pointer==0 || !options.Simple) Draw(g,cx,cy,size,options,pose);
+            if (options.Pointer==0 || !options.Use3D) Draw(g,cx,cy,size,options,pose);
             else
             {
                 float x=cx-(float)pose.GroundX*.0084f*size;
@@ -106,7 +106,7 @@ namespace KittyCursor
         }
         public static void AtPoint(Graphics g,float x,float y,float size,Options o,Pose p)
         {
-            if (o.Simple) SimpleKitten.Draw(g,x,y,size,o,p,true);
+            if (o.Use3D) SimpleKitten.Draw(g,x,y,size,o,p,true);
             else
             {
                 var state=g.Save();
@@ -122,7 +122,7 @@ namespace KittyCursor
         public static void Draw(Graphics g, float x, float y, float size, Options options, Pose pose)
         {
             // Reuse the folded, depth-tested model during a somersault.
-            if (options.Simple || pose.Curl>=.65) { SimpleKitten.Draw(g,x,y,size,options,pose,false); return; }
+            if (options.Use3D || pose.Curl>=.65) { SimpleKitten.Draw(g,x,y,size,options,pose,false); return; }
             GraphicsState state=g.Save();
             try
             {

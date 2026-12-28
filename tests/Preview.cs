@@ -22,7 +22,7 @@ namespace KittyCursor
         static Motion motion;
         static Chase chase;
         static PointF dot;
-        static bool grooming;
+        static bool grooming, pets;
         static Pose galleryPose;
         static string lastActivity;
 
@@ -79,8 +79,44 @@ namespace KittyCursor
             };
         }
 
+        // Keep the four animals on the same mark so the viewer can compare
+        // their silhouettes, gait and paw contact at the same moment.
+        static void PetPose(int frame)
+        {
+            double front = Smooth((frame - 6) / 17.0);
+            double lookLeft = Smooth((frame - 32) / 12.0);
+            double turn = Smooth((frame - 49) / 13.0);
+            double settle = Smooth((frame - 72) / 16.0);
+            double yaw = 2.46 + (Math.PI - 2.46) * front + .96 * lookLeft
+                         - (Math.PI + .96 - 1.76) * turn + .70 * settle;
+            double leftStep = Smooth((frame - 37) / 11.0);
+            double chaseStep = Smooth((frame - 60) / 22.0);
+            double trot = Smooth((frame - 36) / 4.0) * Smooth((49 - frame) / 5.0);
+            double run = Smooth((frame - 58) / 10.0) * Smooth((84 - frame) / 9.0);
+            double distance = 53 + 18 * Smooth((frame - 53) / 11.0) * (1 - chaseStep);
+            double x = -3 - 18 * leftStep + 18 * chaseStep;
+            double y = 197 - 13 * leftStep + 13 * chaseStep;
+            // Use the actual click timing for the lift, strike and release.
+            if (frame >= 95)
+                for (int tick = 0; tick < Steps; tick++)
+                    motion.Step(Dt, 0, 0, frame < 101, false, false, 0, false, false, Kitten);
+            galleryPose = new Pose
+            {
+                Time = frame * .04, Heading = yaw, Yaw = yaw,
+                GroundX = -distance * Math.Sin(yaw), GroundY = distance * Chase.FloorScale * Math.Cos(yaw),
+                Sit = 1 - Smooth((frame - 34) / 7.0) + Smooth((frame - 79) / 9.0),
+                Gait = Math.PI * (1.6 * leftStep + 3.2 * chaseStep), Run = .38 * trot + .79 * run,
+                HeadTilt = .54 * Smooth((frame - 18) / 7.0) * Smooth((36 - frame) / 7.0),
+                Blink = Math.Max(0, 1 - Math.Abs(frame - 15) * .5),
+                LiftLeft = motion.Pose.LiftLeft, LeftPaw = motion.Pose.LeftPaw
+            };
+            dot = new PointF((float)(x - galleryPose.GroundX * Size / 100),
+                             (float)(y - galleryPose.GroundY * Size / 100));
+        }
+
         static void ResetDemo()
         {
+            if (pets) { motion = new Motion(44); return; }
             if (grooming)
             {
                 dot = new PointF(W / 2 + 77, H / 2 + 100);
@@ -96,6 +132,7 @@ namespace KittyCursor
 
         static void Step(int frame)
         {
+            if (pets) { PetPose(frame); return; }
             if (grooming) { galleryPose = GroomingPose(frame); return; }
             // Simulate the desktop controller at 75 Hz and capture every third tick.
             for (int tick = 0; tick < Steps; tick++)
@@ -114,6 +151,7 @@ namespace KittyCursor
 
         static void Report(int frame)
         {
+            if (pets) return;
             Pose p = grooming ? galleryPose : motion.Pose;
             string activity = p.Startle > .1 ? "startle" : p.Alert > .1 ? "alert" :
                 p.Sleep > .5 ? "sleep" : p.GroomWeight > .1 ? "grooming " + p.Groom :
@@ -128,9 +166,36 @@ namespace KittyCursor
         static void Scene(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            if (pets)
+            {
+                g.Clear(Color.FromArgb(255, 249, 239));
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                float column = W / (float)Options.Pets.Length;
+                using (var label = new Font("Microsoft JhengHei UI", 21, FontStyle.Bold, GraphicsUnit.Pixel))
+                using (var ink = new SolidBrush(Color.FromArgb(21, 90, 77)))
+                using (var line = new Pen(Color.FromArgb(231, 220, 205)))
+                using (var align = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                {
+                    for (int i = 0; i < Options.Pets.Length; i++)
+                    {
+                        Kitten.Pet = i;
+                        float center = (i + .5f) * column;
+                        if (i > 0) g.DrawLine(line, i * column, 46, i * column, H - 38);
+                        CatArt.AtPoint(g, center + dot.X, dot.Y, Size, Kitten, galleryPose);
+                        DrawDot(g, center + dot.X, dot.Y);
+                        g.DrawString(Options.Pets[i], label, ink, center, H - 38, align);
+                    }
+                }
+                return;
+            }
             g.Clear(Kitten.Coat>=4 ? Color.FromArgb(220,241,237) : Color.FromArgb(255,244,229));
             float x = dot.X, y = dot.Y;
             CatArt.AtPoint(g, x, y, Size, Kitten, grooming ? galleryPose : motion.Pose);
+            DrawDot(g, x, y);
+        }
+
+        static void DrawDot(Graphics g, float x, float y)
+        {
             using (var glow = new GraphicsPath())
             {
                 glow.AddEllipse(x - 14, y - 14, 28, 28);
@@ -210,6 +275,13 @@ namespace KittyCursor
             grooming = Array.IndexOf(args, "--grooming") >= 0;
             string filename = (grooming ? "Grooming" : "Mochi") + (calico ? "-Calico.gif" : siamese ? "-Siamese.gif" : ".gif");
             if (grooming) { W = 464; H = 360; Frames = 4 * Slot; Size = 180; }
+            pets = Array.IndexOf(args, "--pets") >= 0;
+            if (pets)
+            {
+                filename = "Mochi-Pets.gif";
+                W = 1200; H = 304; Frames = 117; Size = 148;
+                calico = siamese = grooming = false;
+            }
             Kitten.Size = Size;
             if (calico) { Kitten.Coat=4; Kitten.Outline=true; }
             else if (siamese) { Kitten.Coat=5; Kitten.Outline=false; }
@@ -220,7 +292,10 @@ namespace KittyCursor
             for (int frame = 0; frame < Frames; frame++)
             {
                 Step(frame);
-                bool sample = grooming ?
+                bool sample = pets ?
+                    frame == 0 || frame == 15 || frame == 25 || frame == 44 || frame == 63 ||
+                    frame == 71 || frame == 76 || frame == 97 || frame == 100 :
+                    grooming ?
                     frame == 0 || frame % Slot == 17 || frame % Slot == 32 || frame % Slot == 38 :
                     frame == 22 || frame == 77 || frame == 105 || frame == 146 ||
                     frame == 173 || frame == 272 || frame == 288 || frame == 350 || frame == Wake + 2;

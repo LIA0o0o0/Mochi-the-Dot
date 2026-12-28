@@ -140,7 +140,7 @@ namespace KittyCursor
             {
                 File.WriteAllLines(path,new[]{"Size=68","Swat=False","Shaking=False"});
                 Options o=Options.Read(path);
-                Check(o.Size==68 && o.PounceSensitivity==50 && o.IdleSeconds==3,"legacy defaults");
+                Check(o.Pet==0 && o.Simple && o.Use3D && o.Size==68 && o.PounceSensitivity==50 && o.IdleSeconds==3,"legacy defaults");
                 Check(!o.Feint && !o.Holding && !o.RapidTaps && !o.Dragging && !o.Circling,"legacy groups");
                 File.AppendAllLines(path,new[]{"Holding=True","Circling=True","IdleSeconds=80","PounceSensitivity=-2"});
                 o=Options.Read(path);
@@ -149,8 +149,14 @@ namespace KittyCursor
                 o.IdleSeconds=7; o.PounceSensitivity=84; o.Feint=o.RapidTaps=o.Dragging=true;
                 o.Licking=o.Washing=o.Scratching=o.Stretching=false;
                 o.Pouncing=o.Stalking=o.Startling=o.EdgeBump=false;
+                o.Pet=2; o.Simple=false; o.Coat=4;
                 Check(o.Save(path),"save");
                 o=Options.Read(path);
+                Check(o.Pet==2 && o.Use3D && !o.Simple && o.Coat==4,"persist pet independently of cat");
+                o.Pet=0;
+                Check(!o.Use3D && o.Coat==4,"classic calico retained");
+                o.Pet=Options.Pets.Length; o.Normalize();
+                Check(o.Pet==0,"unknown pet fallback");
                 Check(o.IdleSeconds==7 && o.PounceSensitivity==84 && o.Circling && !o.Shaking &&
                       o.RapidTaps && o.Feint && o.Holding && o.Dragging && !o.Swat &&
                       !o.Licking && !o.Washing && !o.Scratching && !o.Stretching &&
@@ -167,6 +173,14 @@ namespace KittyCursor
             for(int mask=0;mask<16;mask++) Idle(mask,3);
             Check(Idle(1,1)>Idle(1,7),"changing idle frequency changes action count");
             Persistence();
+            var calls=new System.Collections.Generic.HashSet<int>();
+            for(int i=0;i<Options.Pets.Length;i++)
+            {
+                byte[] wav=CatSound.CreateWav("meow",40,i);
+                Check(wav.Length>44 && calls.Add(wav.Length),"unique voice "+i);
+                byte[] sleep=CatSound.CreateWav("purr",40,i);
+                Check(sleep.Length>44,"sleep sound "+i);
+            }
             Console.WriteLine("PASS independent interactions, pounce thresholds, all 16 idle subsets, timing and migration.");
         }
     }
