@@ -42,7 +42,6 @@ namespace KittyCursor
         double previous, lastPaint, activeUntil;
         int pet=-1;
         bool positioned, muted=true;
-        Graphics g;
         byte[] pixels;
         internal Bitmap Frame;
         internal int X,Y;
@@ -134,23 +133,26 @@ namespace KittyCursor
             X=left; Y=top;
             if (Frame==null || Frame.Width!=w || Frame.Height!=h)
             {
-                if (g!=null) g.Dispose();
                 if (Frame!=null) Frame.Dispose();
                 Frame=new Bitmap(w,h,PixelFormat.Format32bppPArgb);
-                g=Graphics.FromImage(Frame);
                 pixels=new byte[w*h*4];
             }
-            g.Clear(Color.Transparent);
-            if (options.Pointer==0) CatArt.Draw(g,anchor.X-X,anchor.Y-Y,size,options,p);
-            else
+            // Release the Cairo drawing context before the X11 backend or
+            // the Shell encoder locks the bitmap for reading.
+            using (var g=Graphics.FromImage(Frame))
             {
-                CatArt.AtPoint(g,anchor.X-X,anchor.Y-Y,size,options,p);
-                Marker(pt.X-X,pt.Y-Y,(float)scale);
+                g.Clear(Color.Transparent);
+                if (options.Pointer==0) CatArt.Draw(g,anchor.X-X,anchor.Y-Y,size,options,p);
+                else
+                {
+                    CatArt.AtPoint(g,anchor.X-X,anchor.Y-Y,size,options,p);
+                    Marker(g,pt.X-X,pt.Y-Y,(float)scale);
+                }
+                g.Flush();
             }
-            g.Flush();
         }
 
-        void Marker(int x,int y,float scale)
+        static void Marker(Graphics g,int x,int y,float scale)
         {
             var state=g.Save();
             g.SmoothingMode=SmoothingMode.AntiAlias;
@@ -192,7 +194,6 @@ namespace KittyCursor
         public void Dispose()
         {
             sounds.Dispose();
-            if (g!=null) g.Dispose();
             if (Frame!=null) Frame.Dispose();
         }
     }

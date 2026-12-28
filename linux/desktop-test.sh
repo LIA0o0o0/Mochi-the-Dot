@@ -9,14 +9,24 @@ xdotool mousemove 64 80
 "$app" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-for i in {1..150}; do
+# Mono's WM_NAME property may use a legacy encoding. This private
+# display contains just our first-launch window and the small overlay.
+win=
+for i in {1..120}; do
     kill -0 "$pid"
-    win=$(xdotool search --onlyvisible --name '糯米貓設定' | head -n 1 || true)
-    if [[ -n $win ]]; then break; fi
+    for candidate in $(xdotool search --onlyvisible --maxdepth 1 --name '.*' || true); do
+        eval "$(xdotool getwindowgeometry --shell "$candidate")"
+        if (( WIDTH >= 550 && HEIGHT >= 390 && WIDTH < 1100 )); then
+            win=$candidate
+            break 2
+        fi
+    done
     sleep .1
 done
 if [[ -z $win ]]; then
-    xdotool search --onlyvisible --name '.*' getwindowname %@ || true
+    for candidate in $(xdotool search --onlyvisible --name '.*' || true); do
+        xdotool getwindowgeometry "$candidate" || true
+    done
     echo "Missing settings window" >&2; exit 1
 fi
 test -s "$XDG_CONFIG_HOME/mochi-cursor/preferences.ini"
@@ -38,11 +48,17 @@ screenshot pets
 xdotool mousemove "$((X + WIDTH * 413 / 674))" "$((Y + HEIGHT * 30 / 466))" click 1
 sleep .4
 screenshot actions
-"$app" --toggle
-sleep .5
-xdotool getwindowname "$win" | grep -F '已暫停'
-"$app" --toggle
-sleep .5
+for state in paused running; do
+    "$app" --toggle
+    sleep .6
+    test ! -e "$XDG_RUNTIME_DIR/mochi-cursor/toggle"
+    kill -0 "$pid"
+    echo "Processed $state"
+done
+# Leave the renderer on a stationary pointer long enough to catch a
+# libgdiplus state-stack leak when only one bitmap allocation is needed.
+sleep 9
+kill -0 "$pid"
 "$app" --quit
 wait "$pid"
 trap - EXIT

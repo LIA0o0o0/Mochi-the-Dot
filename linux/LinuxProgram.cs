@@ -83,6 +83,12 @@ namespace KittyCursor
                         var dot=engine.Frame.GetPixel(sample.X-engine.X,sample.Y-engine.Y);
                         if (dot.R<215 || dot.G>75 || dot.A<200) throw new Exception("Incorrect click marker");
                     }
+                    // A single reused bitmap must survive long idle sessions.
+                    if(j==3)
+                    {
+                        for(int i=0;i<1280;i++)
+                            engine.Step(sample,4+i/20.0);
+                    }
                     string packet=engine.Packet();
                     if (packet.Split(' ').Length!=7) throw new Exception("Invalid Shell frame");
                 }
