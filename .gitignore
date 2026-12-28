@@ -1,0 +1,15 @@
+# Local build and packaging outputs
+/build/
+/MochiCursor.exe
+/MochiCursor-Windows.zip
+/Mochi*.gif
+/Grooming*.gif
+
+# Local settings and editor files
+preferences.ini
+preferences.ini.tmp
+.vs/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
