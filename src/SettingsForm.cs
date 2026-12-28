@@ -14,7 +14,6 @@ namespace KittyCursor
         static readonly Color Ink = Hex(0x282C2B), Muted = Hex(0x666C69), Leaf = Hex(0x146252),
             Pale = Hex(0xE3F2EB), Line = Hex(0xE8EBE9), Mist = Hex(0xF4F6F5), Peach = Hex(0xFFECD6);
 #if LINUX
-        const string Face = "Mochi UI";
         internal Action ToggleDesktop, QuitDesktop;
 #else
         const string Face = "Microsoft JhengHei UI";
@@ -619,6 +618,9 @@ namespace KittyCursor
         static void Label(Graphics g, string text, float x, float y, float w, float h,
             Color color, float size, bool bold = false, bool left = false)
         {
+#if LINUX
+            LinuxLabel.Draw(g, text, x, y, w, h, color, size, bold, left);
+#else
             using (var f = new Font(Face, size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel))
             using (var b = new SolidBrush(color))
             using (var format = new StringFormat(StringFormatFlags.NoWrap))
@@ -627,6 +629,7 @@ namespace KittyCursor
                 format.LineAlignment = StringAlignment.Center;
                 g.DrawString(text, f, b, new RectangleF(x, y, w, h), format);
             }
+#endif
         }
 
         static void Dot(Graphics g, Color c, float x, float y, float r)

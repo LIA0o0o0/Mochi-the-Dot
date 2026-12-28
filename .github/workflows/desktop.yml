@@ -27,7 +27,7 @@ jobs:
       - name: Install Jammy build dependencies
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends gcc libc6-dev libpulse-dev pkg-config libglib2.0-dev libgdk-pixbuf-2.0-dev mono-mcs mono-runtime libmono-system-windows-forms4.0-cil libmono-i18n-cjk4.0-cil libgdiplus libmono-posix4.0-cil libmono-system-drawing4.0-cil curl ca-certificates desktop-file-utils squashfs-tools file fonts-noto-cjk python3-fonttools fontconfig
+          apt-get install -y --no-install-recommends gcc libc6-dev libpango1.0-dev libpulse-dev pkg-config libglib2.0-dev libgdk-pixbuf-2.0-dev mono-mcs mono-runtime libmono-system-windows-forms4.0-cil libmono-i18n-cjk4.0-cil libgdiplus libmono-posix4.0-cil libmono-system-drawing4.0-cil curl ca-certificates desktop-file-utils squashfs-tools file fonts-noto-cjk python3-fonttools fontconfig
       - name: Build and test the motion engine
         run: bash linux/build.sh
       - name: Bundle the runtime and create the AppImage
