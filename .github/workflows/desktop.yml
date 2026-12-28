@@ -60,7 +60,7 @@ jobs:
       - name: Install desktop and test tools without system Mono
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends xvfb xauth xdotool gjs python3 file libx11-6 libx11-xcb1 libxcb1 libxi6 libxfixes3 libxext6 libxinerama1 libxrandr2 libxcursor1 libxrender1 libpango-1.0-0 libpangocairo-1.0-0 libcairo2 libfontconfig1 libglib2.0-0 libpulse0 libgdk-pixbuf-2.0-0 dbus-x11 libxft2 libsm6 libice6 libxtst6 fonts-dejavu-core
+          apt-get install -y --no-install-recommends xvfb xauth xdotool gjs python3 python3-pil file libx11-6 libx11-xcb1 libxcb1 libxi6 libxfixes3 libxext6 libxinerama1 libxrandr2 libxcursor1 libxrender1 libpango-1.0-0 libpangocairo-1.0-0 libcairo2 libfontconfig1 libglib2.0-0 libpulse0 libgdk-pixbuf-2.0-0 dbus-x11 libxft2 libsm6 libice6 libxtst6 fonts-dejavu-core
       - name: Verify GNOME bridge and Linux packages
         run: bash linux/test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -13,7 +13,8 @@ export XDG_SESSION_TYPE=x11
 tar -xzf build/MochiCursor-Linux.tar.gz -C build
 for path in build/MochiCursor-Linux.AppImage build/MochiCursor-Linux/AppRun; do
     "$path" --version
-    timeout 45 xvfb-run -a "$path" --smoke "$PWD/build/settings-$(basename "$path").png"
+    timeout 45 xvfb-run -a "$path" --smoke
     timeout 45 xvfb-run -a bash linux/x11-smoke.sh "$path"
+    timeout 45 xvfb-run -a python3 linux/bridge-test.py "$path"
+    timeout 60 xvfb-run -a dbus-run-session -- bash linux/desktop-test.sh "$path"
 done
-timeout 45 xvfb-run -a python3 linux/bridge-test.py build/MochiCursor-Linux/AppRun

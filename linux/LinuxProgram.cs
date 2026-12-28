@@ -53,7 +53,7 @@ namespace KittyCursor
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
-                if (mode=="--smoke") return Smoke(args.Length>1?args[1]:null);
+                if (mode=="--smoke") return Smoke();
                 using (var app=new LinuxDesktop(mode=="--shell-bridge",output))
                 {
                     app.Start();
@@ -64,7 +64,7 @@ namespace KittyCursor
             catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }
         }
 
-        static int Smoke(string path)
+        static int Smoke()
         {
             var o=new Options();
             using(var engine=new DesktopEngine(o))
@@ -91,12 +91,6 @@ namespace KittyCursor
             {
                 f.Show();
                 Application.DoEvents();
-                if(path!=null)
-                    using(var bitmap=new Bitmap(f.Width,f.Height))
-                    {
-                        f.DrawToBitmap(bitmap,new Rectangle(Point.Empty,f.Size));
-                        bitmap.Save(path,ImageFormat.Png);
-                    }
                 f.Close();
             }
             Console.WriteLine("PASS Linux settings, four animals, marker contact and bridge frames");

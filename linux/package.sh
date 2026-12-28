@@ -32,6 +32,7 @@ cp "$work/runtime-license" "$docs/AppImage-runtime-LICENSE"
 chmod 755 "$work/appimagetool" "$work/runtime"
 
 cp -a build/linux/. "$lib/mochi/"
+install -m644 linux/README.md "$app/README.md"
 install -m755 linux/AppRun "$app/AppRun"
 ln -s ../../AppRun "$app/usr/bin/MochiCursor"
 install -m644 linux/packaging/Mochi.desktop "$app/Mochi.desktop"
