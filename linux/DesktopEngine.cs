@@ -152,7 +152,7 @@ namespace KittyCursor
             }
         }
 
-        static void Marker(Graphics g,int x,int y,float scale)
+        void Marker(Graphics g,int x,int y,float scale)
         {
             var state=g.Save();
             g.SmoothingMode=SmoothingMode.AntiAlias;
