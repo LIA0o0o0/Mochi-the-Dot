@@ -1,0 +1,14 @@
+#!/bin/bash
+set -eu
+
+# Also works directly from the unpacked tarball, including paths with spaces.
+APPDIR="$(cd -- "$(dirname -- "$(readlink -f -- "$0")")" && pwd -P)"
+export APPDIR
+export MOCHI_LAUNCHER="${APPIMAGE:-$APPDIR/AppRun}"
+export MOCHI_MONO="$APPDIR/usr/bin/mono-sgen"
+export MONO_CFG_DIR="$APPDIR/etc"
+export MONO_GAC_PREFIX="$APPDIR/usr"
+export MONO_PATH="$APPDIR/usr/lib/mono/4.5"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib/mochi:$APPDIR/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export FONTCONFIG_FILE="$APPDIR/usr/share/mochi/fonts.conf"
+exec /bin/bash "$APPDIR/usr/lib/mochi/launch.sh" "$@"

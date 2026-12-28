@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 [assembly:System.Reflection.AssemblyTitle("糯米貓")]
 [assembly:System.Reflection.AssemblyProduct("Mochi Cursor")]
-[assembly:System.Reflection.AssemblyVersion("1.8.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.9.0.0")]
 
 namespace KittyCursor
 {

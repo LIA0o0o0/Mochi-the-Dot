@@ -6,6 +6,7 @@ using System.Windows.Forms;
 
 namespace KittyCursor
 {
+#if !LINUX
     // A persistent premultiplied BGRA surface. No bitmap or HDC churn per frame.
     internal sealed class Surface : IDisposable
     {
@@ -155,6 +156,7 @@ namespace KittyCursor
         }
     }
 
+#endif
     internal sealed class Placement
     {
         Rectangle bounds;

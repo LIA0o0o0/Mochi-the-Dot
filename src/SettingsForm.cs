@@ -13,7 +13,12 @@ namespace KittyCursor
         const int Width96 = 674, Height96 = 466, Sidebar = 218, X0 = 242, Span = 408;
         static readonly Color Ink = Hex(0x282C2B), Muted = Hex(0x666C69), Leaf = Hex(0x146252),
             Pale = Hex(0xE3F2EB), Line = Hex(0xE8EBE9), Mist = Hex(0xF4F6F5), Peach = Hex(0xFFECD6);
+#if LINUX
+        const string Face = "Noto Sans CJK TC";
+        internal Action ToggleDesktop, QuitDesktop;
+#else
         const string Face = "Microsoft JhengHei UI";
+#endif
         readonly Options config;
         readonly Action changed;
         readonly Panel preview, characters, appearance, behavior, rest, other;
@@ -75,6 +80,18 @@ namespace KittyCursor
                 Label(g, "完成", 0, 0, 98, 39, Color.White, 15, true);
             }, Close);
             CancelButton = finish;
+#if LINUX
+            Command(this, X0, 409, 121, 39, "暫停或繼續", (g, hover) =>
+            {
+                Box(g, hover ? Pale : Mist, 0, 0, 121, 39, 11);
+                Label(g, "暫停或繼續", 0, 0, 121, 39, Leaf, 14, true);
+            }, () => { if (ToggleDesktop != null) ToggleDesktop(); });
+            Command(this, X0+128, 409, 105, 39, "結束程式", (g, hover) =>
+            {
+                Box(g, hover ? Peach : Mist, 0, 0, 105, 39, 11);
+                Label(g, "結束程式", 0, 0, 105, 39, Ink, 14, true);
+            }, () => { if (QuitDesktop != null) QuitDesktop(); });
+#endif
             ResumeLayout(false);
             Rectangle scene = new Rectangle(0, Px(96), Px(Sidebar), Px(224));
             animation.Tick += delegate
@@ -184,7 +201,12 @@ namespace KittyCursor
         {
             Range(appearance, 26, "貓咪大小", 28, 110, " px", () => config.Size, n => config.Size = n).Text = "角色大小";
             Switch(appearance, 0, 78, "角色描邊", () => config.Outline, v => config.Outline = v);
+#if LINUX
+            if (Environment.GetEnvironmentVariable("MOCHI_SESSION") == "wayland")
+                Switch(appearance, 1, 78, "分享時嘗試隱藏", () => config.HideFromCapture, v => config.HideFromCapture = v);
+#else
             Switch(appearance, 1, 78, "截圖時隱藏角色", () => config.HideFromCapture, v => config.HideFromCapture = v);
+#endif
             Choices(180, "滑鼠游標", new[] { "原游標", "紅點", "貓掌" },
                 () => config.Pointer, n => config.Pointer = n);
             placement = Pane(appearance, 0, 232, Span, 40);
@@ -266,10 +288,10 @@ namespace KittyCursor
             {
                 Graphics g=Setup(e.Graphics,zoom);
                 Label(g,"系統互動",4,0,Span-5,26,Leaf,13,true,true);
-                Label(g,"Windows 忙碌時顯示提示，按音量鍵時角色會張嘴。",4,80,Span-6,27,Muted,13,false,true);
+                Label(g,"偵測到忙碌游標或音量變化時，角色會做出反應。",4,80,Span-6,27,Muted,13,false,true);
                 using (var pen=new Pen(Line)) g.DrawLine(pen,0,129,Span,129);
                 Label(g,"聲音",4,143,Span-5,26,Leaf,13,true,true);
-                Label(g,"只調整糯米貓的音效，不影響 Windows 音量。",4,280,Span-6,27,Muted,13,false,true);
+                Label(g,"只調整糯米貓的音效，不影響系統音量。",4,280,Span-6,27,Muted,13,false,true);
             };
         }
         void UpdateRanges()
@@ -489,7 +511,9 @@ namespace KittyCursor
             if (zoom <= 0) return;
             Graphics g = Setup(e.Graphics, zoom);
             using (Pen p = new Pen(Line)) g.DrawLine(p, X0, 396, X0 + Span, 396);
+#if !LINUX
             Label(g, "變更會立即套用並自動儲存", X0 + 4, 408, 270, 40, Muted, 13, false, true);
+#endif
         }
 
         void PaintPreview(object sender, PaintEventArgs e)
@@ -532,7 +556,11 @@ namespace KittyCursor
             KeyCap(g, 152, 33, "M");
             Label(g, "+", 77, 363, 19, 32, cocoa, 14, true);
             Label(g, "+", 133, 363, 19, 32, cocoa, 14, true);
+#if LINUX
+            Label(g, "再次執行即可開啟設定", 0, 414, Sidebar, 30, cocoa, 12);
+#else
             Label(g, "按兩下通知區圖示可開啟設定", 0, 414, Sidebar, 30, cocoa, 12);
+#endif
         }
 
         static void KeyCap(Graphics g, int x, int w, string title)

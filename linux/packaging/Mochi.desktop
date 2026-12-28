@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Mochi & the Dot
+Name[zh_TW]=糯米貓
+Comment=Animated animal companions for the desktop pointer
+Comment[zh_TW]=選擇追著滑鼠游標跑的小動物
+Exec=MochiCursor
+Icon=Mochi
+Terminal=false
+Categories=Utility;

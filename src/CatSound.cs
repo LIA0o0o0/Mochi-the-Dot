@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Media;
 using System.Threading;
@@ -11,7 +11,11 @@ namespace KittyCursor
         private const int Rate = 22050;
         private const double Tau = Math.PI * 2;
         private readonly object gate = new object();
+#if LINUX
+        private readonly LinuxAudio audio = new LinuxAudio();
+#else
         private SoundPlayer player;
+#endif
         private int version, lastTick, cooldown;
         private string lastName;
         private bool disposed;
@@ -55,6 +59,9 @@ namespace KittyCursor
                 lock (gate)
                 {
                     if (disposed || version != request) return;
+#if LINUX
+                    audio.Play(sound);
+#else
                     try
                     {
                         if (player == null) player = new SoundPlayer();
@@ -66,6 +73,7 @@ namespace KittyCursor
                     catch (InvalidOperationException) { }
                     catch (System.ComponentModel.Win32Exception) { }
                     catch (TimeoutException) { }
+#endif
                 }
             });
         }
@@ -76,12 +84,16 @@ namespace KittyCursor
             {
                 ++version;
                 cooldown = 0;
+#if LINUX
+                audio.Stop();
+#else
                 if (player != null)
                 {
                     player.Stop();
                     player.Dispose();
                     player = null;
                 }
+#endif
             }
         }
 
