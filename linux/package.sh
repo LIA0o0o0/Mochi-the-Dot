@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build on Ubuntu 22.04 amd64 to keep the glibc requirement compatible with 24.04.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "Packaging failure on line $LINENO: $BASH_COMMAND" >&2' ERR
 cd "$(dirname "$0")/.."
 test "$(uname -m)" = x86_64
 for input in MochiCursor.exe launch.sh Mochi.png; do
@@ -85,7 +86,8 @@ if grep -q 'not found' "$work/bundled.ldd"; then cat "$work/bundled.ldd" >&2; ex
 # Register only for this application. Host fonts remain available for fallback.
 /usr/bin/python3 linux/packaging/ui-font.py "$app/usr/share/mochi/fonts"
 cp linux/packaging/fonts.conf "$app/usr/share/mochi/"
-FONTCONFIG_FILE="$app/usr/share/mochi/fonts.conf" fc-match -f '%{family}\n' 'Mochi UI' | grep -F 'Mochi UI'
+fc-scan --format='%{family} %{style}\n' "$app/usr/share/mochi/fonts/MochiUI-Regular.otf"
+FONTCONFIG_FILE="$app/usr/share/mochi/fonts.conf" fc-match 'Mochi UI'
 
 # The managed assemblies and native Mono helpers share the Mono source license.
 # Record package versions and include the distribution's third-party notices.

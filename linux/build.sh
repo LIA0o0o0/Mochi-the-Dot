@@ -9,6 +9,7 @@ mcs -optimize+ -define:LINUX -langversion:5 -codepage:65001 \
     src/{Activities,CatArt,CatSound,Chase,Core,Grooming,Instincts,Motion,Overlay,PetModels,Raster,SettingsForm,SimpleKitten}.cs \
     linux/*.cs
 gcc -std=c11 -fPIC -O2 -shared linux/volume.c -lpulse -o "$out/libmochi-volume.so"
+gcc -std=c11 -O2 -fPIC -shared linux/tray.c $(pkg-config --cflags --libs gio-2.0 gdk-pixbuf-2.0) -o "$out/libmochi-tray.so"
 mono "$out/MochiCursor.exe" --icon "$out/Mochi.png"
 cp linux/launch.sh "$out/"
 for shell in 42 46; do

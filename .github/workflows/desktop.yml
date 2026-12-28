@@ -27,7 +27,7 @@ jobs:
       - name: Install Jammy build dependencies
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends gcc libc6-dev libpulse-dev mono-mcs mono-runtime libmono-system-windows-forms4.0-cil libmono-i18n-cjk4.0-cil libgdiplus libmono-posix4.0-cil libmono-system-drawing4.0-cil curl ca-certificates desktop-file-utils squashfs-tools file fonts-noto-cjk python3-fonttools fontconfig
+          apt-get install -y --no-install-recommends gcc libc6-dev libpulse-dev pkg-config libglib2.0-dev libgdk-pixbuf-2.0-dev mono-mcs mono-runtime libmono-system-windows-forms4.0-cil libmono-i18n-cjk4.0-cil libgdiplus libmono-posix4.0-cil libmono-system-drawing4.0-cil curl ca-certificates desktop-file-utils squashfs-tools file fonts-noto-cjk python3-fonttools fontconfig
       - name: Build and test the motion engine
         run: bash linux/build.sh
       - name: Bundle the runtime and create the AppImage
@@ -60,7 +60,7 @@ jobs:
       - name: Install desktop and test tools without system Mono
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends xvfb xauth xdotool gjs python3 file libx11-6 libx11-xcb1 libxcb1 libxi6 libxfixes3 libxext6 libxinerama1 libxrandr2 libxcursor1 libxrender1 libpango-1.0-0 libpangocairo-1.0-0 libcairo2 libfontconfig1 libglib2.0-0 libpulse0 libxft2 libsm6 libice6 libxtst6 fonts-dejavu-core
+          apt-get install -y --no-install-recommends xvfb xauth xdotool gjs python3 file libx11-6 libx11-xcb1 libxcb1 libxi6 libxfixes3 libxext6 libxinerama1 libxrandr2 libxcursor1 libxrender1 libpango-1.0-0 libpangocairo-1.0-0 libcairo2 libfontconfig1 libglib2.0-0 libpulse0 libgdk-pixbuf-2.0-0 dbus-x11 libxft2 libsm6 libice6 libxtst6 fonts-dejavu-core
       - name: Verify GNOME bridge and Linux packages
         run: bash linux/test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -88,3 +88,28 @@ jobs:
           path: build/MochiCursor-Windows.zip
           if-no-files-found: error
           retention-days: 7
+  wayland:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ['22.04', '24.04']
+    runs-on: ubuntu-24.04
+    container: ubuntu:${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: linux-x86_64
+          path: build
+      - name: Install GNOME with virtual display
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends gnome-shell gnome-session-bin gnome-settings-daemon gsettings-desktop-schemas dconf-cli dbus-x11 dbus-daemon xvfb xauth xwayland xdotool libgl1-mesa-dri libglx-mesa0 python3 util-linux passwd procps fonts-dejavu-core
+      - name: Test GNOME Shell extension against packaged application
+        run: |
+          tar xzf build/MochiCursor-Linux.tar.gz -C build
+          timeout 110 bash linux/gnome/integration.sh

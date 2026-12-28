@@ -15,6 +15,21 @@ namespace KittyCursor
 {
     internal static class LinuxProgram
     {
+        [System.Runtime.InteropServices.DllImport("libfontconfig.so.1")]
+        static extern int FcConfigAppFontAddFile(IntPtr config, string file);
+
+        static void LoadFonts()
+        {
+            string root=Environment.GetEnvironmentVariable("APPDIR");
+            if (String.IsNullOrEmpty(root)) return;
+            foreach(string style in new [] {"Regular","Bold"})
+            {
+                string path=Path.Combine(root,"usr/share/mochi/fonts","MochiUI-"+style+".otf");
+                if (FcConfigAppFontAddFile(IntPtr.Zero,path)==0)
+                    Console.Error.WriteLine("Unable to register font: "+path);
+            }
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -34,6 +49,7 @@ namespace KittyCursor
                 if (mode=="--x11-test") return TestX11();
                 var output=new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)) { AutoFlush=true };
                 if (mode=="--shell-bridge") Console.SetOut(Console.Error);
+                LoadFonts();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -139,6 +155,10 @@ namespace KittyCursor
         readonly DesktopEngine engine;
         readonly X11 desktop;
         readonly StreamWriter output;
+        [System.Runtime.InteropServices.DllImport("libmochi-tray.so")]
+        static extern int mochi_tray_poll(string iconPath, int paused);
+        readonly string trayIcon=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Mochi.png");
+        bool hasBus=!String.IsNullOrEmpty(Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS"));
         double controlAt;
         SettingsForm form;
         bool paused, dirty, closed;
@@ -213,7 +233,20 @@ namespace KittyCursor
             double now=clock.Elapsed.TotalSeconds;
             if (now>=controlAt)
             {
-                controlAt=now+.15;
+                controlAt=now+.12;
+                if (hasBus)
+                {
+                    try
+                    {
+                        switch(mochi_tray_poll(trayIcon,paused?1:0))
+                        {
+                            case 1: Open(); break;
+                            case 2: Toggle(); break;
+                            case 3: Quit(); return;
+                        }
+                    }
+                    catch (DllNotFoundException) { hasBus=false; }
+                }
                 if (!String.IsNullOrEmpty(runtime))
                     foreach(string key in new[]{"quit","settings","toggle"})
                     {

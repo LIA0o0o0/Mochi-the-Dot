@@ -14,7 +14,7 @@ namespace KittyCursor
         static readonly Color Ink = Hex(0x282C2B), Muted = Hex(0x666C69), Leaf = Hex(0x146252),
             Pale = Hex(0xE3F2EB), Line = Hex(0xE8EBE9), Mist = Hex(0xF4F6F5), Peach = Hex(0xFFECD6);
 #if LINUX
-        const string Face = "Noto Sans CJK TC";
+        const string Face = "Mochi UI";
         internal Action ToggleDesktop, QuitDesktop;
 #else
         const string Face = "Microsoft JhengHei UI";
